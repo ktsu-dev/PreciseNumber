@@ -125,6 +125,17 @@ public class PreciseNumberHyperbolicTests
 	public void TestAtanhMatchesPublishedDigits() =>
 		Assert.AreEqual(AtanhHalfDigits, Digits(PreciseNumber.Atanh(Parse("0.5"), 50)), "Atanh(0.5) is wrong");
 
+	[TestMethod]
+	[DataRow("0.9999999999999999999", "22.22113197372340665285453")]
+	[DataRow("0.99999999999999999999999999999999999999999", "47.54956799665790917707744")]
+	public void TestAtanhKeepsItsDigitsNearBothEndpoints(string value, string expected)
+	{
+		PreciseNumber x = Parse(value);
+		PreciseNumber result = Parse(expected);
+		Assert.AreEqual(result, PreciseNumber.Atanh(x, 25));
+		Assert.AreEqual(-result, PreciseNumber.Atanh(-x, 25));
+	}
+
 	/// <summary>
 	/// Pins the series path against the identity that defines it.
 	/// </summary>
