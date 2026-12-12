@@ -335,7 +335,8 @@ public readonly partial record struct PreciseNumber
 	/// <paramref name="significantDigits"/> is less than one.
 	/// </exception>
 	/// <remarks>
-	/// <c>acos x = π/2 - asin x</c>, with the endpoints returned exactly: <c>acos(1) = 0</c> and
+	/// For positive inputs, <c>acos x = 2 asin(sqrt((1 - x) / 2))</c> avoids cancellation near one.
+	/// Otherwise use <c>acos x = π/2 - asin x</c>. The endpoints are <c>acos(1) = 0</c> and
 	/// <c>acos(-1) = π</c>.
 	/// </remarks>
 	public static PreciseNumber Acos(PreciseNumber x, int significantDigits)
@@ -358,6 +359,12 @@ public readonly partial record struct PreciseNumber
 		if (x == NegativeOne)
 		{
 			return PiTo(working).ReduceSignificance(significantDigits);
+		}
+
+		if (x > Zero)
+		{
+			PreciseNumber halfAngleSine = Sqrt(Divide(Subtract(One, x), Two, working), working);
+			return Multiply(Two, Asin(halfAngleSine, working)).ReduceSignificance(significantDigits);
 		}
 
 		PreciseNumber halfPi = Divide(PiTo(working), Two, working);
