@@ -314,6 +314,15 @@ public class PreciseNumberTrigonometryTests
 	}
 
 	[TestMethod]
+	[DataRow("1e-80", "1.414213562373095048801688724e-40")]
+	[DataRow("1e-100", "1.414213562373095048801688724e-50")]
+	public void TestAcosNearOneKeepsTheSmallAngle(string delta, string angle)
+	{
+		PreciseNumber x = PreciseNumber.One - Parse(delta);
+		AssertAgreesTo(Parse(angle), PreciseNumber.Acos(x, 25), 24, "Acos near 1 loses digits");
+	}
+
+	[TestMethod]
 	public void TestAsinAndAcosAtTheEndpoints()
 	{
 		// The endpoints are where asin's √(1 - x²) is zero, so they are special-cased rather than
