@@ -2,6 +2,7 @@
 
 Changes since v2.6.11:
 
+- ci: call the shared Update SDKs workflow instead of the inline script (#213) (matt-edmondson)
 - Preserve Acos precision near one ([@ImmortalWhiteIsBack](https://github.com/ImmortalWhiteIsBack))
 - Preserve Atanh accuracy near negative one ([@ImmortalWhiteIsBack](https://github.com/ImmortalWhiteIsBack))
 - Route Log in a base's domain errors through DomainError [patch] (#205) (matt-edmondson)
