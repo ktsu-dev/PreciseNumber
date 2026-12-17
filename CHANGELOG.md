@@ -2,6 +2,8 @@
 
 Changes since v2.6.11:
 
+- Preserve Acos precision near one ([@ImmortalWhiteIsBack](https://github.com/ImmortalWhiteIsBack))
+- Preserve Atanh accuracy near negative one ([@ImmortalWhiteIsBack](https://github.com/ImmortalWhiteIsBack))
 - Route Log in a base's domain errors through DomainError [patch] (#205) (matt-edmondson)
 - Reject a NUL inside the exponent in Parse [patch] (#206) (matt-edmondson)
 - Read a currency symbol outside the parentheses in Parse [patch] (#207) (matt-edmondson)
