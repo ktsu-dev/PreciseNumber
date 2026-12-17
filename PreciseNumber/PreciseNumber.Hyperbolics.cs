@@ -362,7 +362,8 @@ public readonly partial record struct PreciseNumber
 	{
 		RequireSignificantDigits(significantDigits);
 
-		if (Abs(x) >= One)
+		PreciseNumber magnitude = Abs(x);
+		if (magnitude >= One)
 		{
 			throw DomainError(nameof(x), x, AtanhDomainMessage);
 		}
@@ -373,8 +374,9 @@ public readonly partial record struct PreciseNumber
 		}
 
 		int working = significantDigits + ExponentialGuardDigits;
-		PreciseNumber ratio = Divide(Multiply(Two, x), Subtract(One, x), working);
-		return Divide(LogP1(ratio, working), Two, working).ReduceSignificance(significantDigits);
+		PreciseNumber ratio = Divide(Multiply(Two, magnitude), Subtract(One, magnitude), working);
+		PreciseNumber result = Divide(LogP1(ratio, working), Two, working).ReduceSignificance(significantDigits);
+		return x.Significand.Sign > 0 ? result : -result;
 	}
 
 	/// <summary>
