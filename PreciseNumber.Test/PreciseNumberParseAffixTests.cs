@@ -59,6 +59,19 @@ public class PreciseNumberParseAffixTests
 		NumberGroupSeparator = " ",
 	};
 
+	// Multi-character symbols written straight before the parentheses, as zh-Hant-MO and en-LS do.
+	private static readonly NumberFormatInfo Patacas = new()
+	{
+		CurrencySymbol = "MOP$",
+	};
+
+	private static readonly NumberFormatInfo Rand = new()
+	{
+		CurrencySymbol = "R",
+	};
+
+	private const NumberStyles LeadingAccounting = NumberStyles.AllowLeadingWhite | NumberStyles.AllowLeadingSign | NumberStyles.AllowParentheses | NumberStyles.AllowCurrencySymbol;
+
 	private static NumberFormatInfo Format(string name) => name switch
 	{
 		"Dollars" => Dollars,
@@ -66,6 +79,8 @@ public class PreciseNumberParseAffixTests
 		"SpacedSign" => SpacedSign,
 		"Mixed" => Mixed,
 		"Swiss" => Swiss,
+		"Patacas" => Patacas,
+		"Rand" => Rand,
 		_ => NumberFormatInfo.InvariantInfo,
 	};
 
@@ -124,6 +139,14 @@ public class PreciseNumberParseAffixTests
 	[DataRow("¤(45)", NumberStyles.Any, "Invariant")]
 	[DataRow("(¤45)", NumberStyles.Any, "Invariant")]
 	[DataRow("(45¤)", NumberStyles.Any, "Invariant")]
+	// A currency symbol before the parentheses lets white space follow the "(" (#215).
+	[DataRow("$( 5)", NumberStyles.Currency, "Dollars")]
+	[DataRow("$(\t5)", NumberStyles.Any, "Dollars")]
+	[DataRow("$(  5 )", NumberStyles.Currency, "Dollars")]
+	[DataRow("$( 1,234.50)", NumberStyles.Currency, "Dollars")]
+	[DataRow("€(\n55)", NumberStyles.Any, "Euros")]
+	[DataRow("MOP$(\t011)", LeadingAccounting, "Patacas")]
+	[DataRow("R ( 1)", LeadingAccounting, "Rand")]
 	public void TestParseAcceptsWhatDecimalAccepts(string text, NumberStyles style, string format)
 	{
 		NumberFormatInfo numberFormat = Format(format);
@@ -183,6 +206,10 @@ public class PreciseNumberParseAffixTests
 	[DataRow("$($45)", NumberStyles.Currency, "Dollars")]
 	[DataRow("$(45)$", NumberStyles.Currency, "Dollars")]
 	[DataRow("$(45", NumberStyles.Currency, "Dollars")]
+	[DataRow("( 5)", NumberStyles.Currency, "Dollars")]
+	[DataRow("( $5)", NumberStyles.Currency, "Dollars")]
+	[DataRow("( 5)$", NumberStyles.Currency, "Dollars")]
+	[DataRow("( 5)$", NumberStyles.Any, "Dollars")]
 	public void TestParseRejectsWhatDecimalRejects(string text, NumberStyles style, string format)
 	{
 		NumberFormatInfo numberFormat = Format(format);

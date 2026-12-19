@@ -1500,8 +1500,9 @@ public readonly partial record struct PreciseNumber
 	/// from each other and from the digits as the BCL allows it: on the trailing side wherever
 	/// <see cref="NumberStyles.AllowTrailingWhite"/> is set, as <c>1,234.50 -</c> (negative pattern 4)
 	/// needs, and on the leading side under <see cref="NumberStyles.AllowLeadingWhite"/> after a currency
-	/// symbol, or after a sign or opening parenthesis once a currency symbol has been read or when the
-	/// format's <see cref="NumberFormatInfo.NumberNegativePattern"/> is 2, <c>- 1,234.50</c>.
+	/// symbol, after a sign once a currency symbol has been read, after an opening parenthesis that a
+	/// currency symbol comes before, <c>$( 1,234.50)</c>, and after either when the format's
+	/// <see cref="NumberFormatInfo.NumberNegativePattern"/> is 2, <c>- 1,234.50</c>.
 	/// A no-break space next to a currency symbol is accepted under any style.
 	/// </remarks>
 	/// <exception cref="FormatException">Thrown when the parentheses enclose a sign.</exception>
@@ -1522,8 +1523,10 @@ public readonly partial record struct PreciseNumber
 		{
 			s = s[1..^1];
 
-			// The opening parenthesis counts as a sign for the white space after it, as in the BCL
-			if (style.HasFlag(NumberStyles.AllowLeadingWhite) && numberFormat.NumberNegativePattern == 2)
+			// The opening parenthesis counts as a sign for the white space after it, as in the BCL: white space
+			// may follow it when a currency symbol comes before it, or when the format writes "- n". A symbol
+			// after the closing parenthesis does not count, as "( 5)$" is rejected by decimal too.
+			if (style.HasFlag(NumberStyles.AllowLeadingWhite) && (hasOuterLeadingCurrencySymbol || numberFormat.NumberNegativePattern == 2))
 			{
 				s = s.TrimStart(AllowedWhite.AsSpan());
 			}
