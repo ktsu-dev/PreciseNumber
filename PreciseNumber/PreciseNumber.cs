@@ -1,4 +1,4 @@
-// Copyright (c) 2023-2026 ktsu-dev contributors
+﻿// Copyright (c) 2023-2026 ktsu-dev contributors
 
 namespace ktsu.PreciseNumber;
 
@@ -1932,6 +1932,17 @@ public readonly partial record struct PreciseNumber
 	/// <exception cref="OverflowException">Thrown when the exponents of the operands are further apart than the range of an <see cref="int"/>.</exception>
 	public static PreciseNumber Subtract(PreciseNumber left, PreciseNumber right)
 	{
+		// Zero needs no exponent alignment, and aligning to it would build a significand with as many
+		// digits as the other operand's exponent (ktsu-dev/PreciseNumber#137).
+		if (right.Significand.IsZero)
+		{
+			return left;
+		}
+		else if (left.Significand.IsZero)
+		{
+			return Negate(right);
+		}
+
 		(BigInteger commonLeft, BigInteger commonRight, int commonExponent) = CommonizeSignificands(left, right);
 		return new PreciseNumber(commonExponent, commonLeft - commonRight);
 	}
@@ -1945,6 +1956,17 @@ public readonly partial record struct PreciseNumber
 	/// <exception cref="OverflowException">Thrown when the exponents of the operands are further apart than the range of an <see cref="int"/>.</exception>
 	public static PreciseNumber Add(PreciseNumber left, PreciseNumber right)
 	{
+		// Zero needs no exponent alignment, and aligning to it would build a significand with as many
+		// digits as the other operand's exponent (ktsu-dev/PreciseNumber#137).
+		if (right.Significand.IsZero)
+		{
+			return left;
+		}
+		else if (left.Significand.IsZero)
+		{
+			return right;
+		}
+
 		(BigInteger commonLeft, BigInteger commonRight, int commonExponent) = CommonizeSignificands(left, right);
 		return new PreciseNumber(commonExponent, commonLeft + commonRight);
 	}

@@ -1,4 +1,4 @@
-// Copyright (c) 2023-2026 ktsu-dev contributors
+﻿// Copyright (c) 2023-2026 ktsu-dev contributors
 
 namespace ktsu.PreciseNumber.Test;
 
@@ -123,6 +123,51 @@ public class PreciseNumberValueTypeTests
 			}
 
 			return greater;
+		});
+
+		Assert.AreEqual(0L, allocated);
+	}
+
+	// Adding or subtracting zero needs no exponent alignment, so a huge exponent must cost nothing
+	// (ktsu-dev/PreciseNumber#137). Aligning used to build a significand with exponent + 1 digits,
+	// which ran out of memory at 1e2000000000.
+	[TestMethod]
+	public void AddingZeroToAHugeExponentReturnsTheOtherOperand()
+	{
+		PreciseNumber huge = PreciseNumber.Parse("1e2000000000", CultureInfo.InvariantCulture);
+		PreciseNumber negativeHuge = -huge;
+
+		Assert.AreEqual(huge, huge + PreciseNumber.Zero);
+		Assert.AreEqual(huge, PreciseNumber.Zero + huge);
+		Assert.AreEqual(huge, default(PreciseNumber) + huge);
+		Assert.AreEqual(huge, huge - PreciseNumber.Zero);
+		Assert.AreEqual(negativeHuge, PreciseNumber.Zero - huge);
+		Assert.AreEqual(huge, PreciseNumber.Zero - negativeHuge);
+	}
+
+	[TestMethod]
+	public void AddingZeroToATinyExponentReturnsTheOtherOperand()
+	{
+		PreciseNumber tiny = PreciseNumber.Parse("-3e-2000000000", CultureInfo.InvariantCulture);
+
+		Assert.AreEqual(tiny, tiny + PreciseNumber.Zero);
+		Assert.AreEqual(tiny, PreciseNumber.Zero + tiny);
+		Assert.AreEqual(tiny, tiny - PreciseNumber.Zero);
+		Assert.AreEqual(-tiny, PreciseNumber.Zero - tiny);
+	}
+
+	[TestMethod]
+	public void AddingZeroToALargeExponentDoesNotAllocate()
+	{
+		PreciseNumber large = PreciseNumber.Parse("1e300000", CultureInfo.InvariantCulture);
+
+		// One round rather than Iterations: without the short circuit each operation takes about a second.
+		long allocated = MeasureAllocations(() =>
+		{
+			PreciseNumber result = large + PreciseNumber.Zero;
+			result = PreciseNumber.Zero + result;
+			result -= PreciseNumber.Zero;
+			return PreciseNumber.Zero - result;
 		});
 
 		Assert.AreEqual(0L, allocated);
