@@ -2054,6 +2054,36 @@ public class PreciseNumberTests
 	}
 
 	[TestMethod]
+	public void TestModulusDoesNotScaleWhenTheAnswerNeedsNoAlignment()
+	{
+		PreciseNumber big = PreciseNumber.Parse("1e100000", NumberStyles.Float, CultureInfo.InvariantCulture);
+		PreciseNumber five = 5.ToPreciseNumber();
+
+		long start = System.GC.GetAllocatedBytesForCurrentThread();
+		PreciseNumber leftRemainder = five % big;
+		long leftAllocated = System.GC.GetAllocatedBytesForCurrentThread() - start;
+
+		Assert.AreEqual(five, leftRemainder);
+		Assert.IsTrue(leftAllocated < 16 * 1024, $"5 % 1e100000 allocated {leftAllocated} bytes");
+
+		PreciseNumber million = PreciseNumber.Parse("1e1000000", NumberStyles.Float, CultureInfo.InvariantCulture);
+		PreciseNumber seven = 7.ToPreciseNumber();
+		start = System.GC.GetAllocatedBytesForCurrentThread();
+		PreciseNumber rightRemainder = million % seven;
+		long rightAllocated = System.GC.GetAllocatedBytesForCurrentThread() - start;
+
+		Assert.AreEqual(4.ToPreciseNumber(), rightRemainder);
+		Assert.IsTrue(rightAllocated < 16 * 1024, $"1e1000000 % 7 allocated {rightAllocated} bytes");
+
+		PreciseNumber huge = PreciseNumber.Parse("1e2000000000", NumberStyles.Float, CultureInfo.InvariantCulture);
+		PreciseNumber negativeFive = (-5).ToPreciseNumber();
+		Assert.AreEqual(five, five % huge);
+		Assert.AreEqual(negativeFive, negativeFive % huge);
+		Assert.AreEqual(4.ToPreciseNumber(), million % seven);
+		Assert.AreEqual((-4).ToPreciseNumber(), (-million) % seven);
+	}
+
+	[TestMethod]
 	public void TestModZero()
 	{
 		PreciseNumber number = 1234.5.ToPreciseNumber();
@@ -2784,7 +2814,8 @@ public class PreciseNumberTests
 		Assert.ThrowsExactly<OverflowException>(() => big - small);
 		Assert.ThrowsExactly<OverflowException>(() => small - big);
 		Assert.ThrowsExactly<OverflowException>(() => big % small);
-		Assert.ThrowsExactly<OverflowException>(() => small % big);
+		// A dividend smaller than the divisor is its own remainder, so it needs no alignment.
+		Assert.AreEqual(small, small % big);
 
 		// Exponents that are close enough to align are unaffected.
 		Assert.AreEqual(PreciseNumber.Parse("2e2000000000", NumberStyles.Float, CultureInfo.InvariantCulture), big + big);
