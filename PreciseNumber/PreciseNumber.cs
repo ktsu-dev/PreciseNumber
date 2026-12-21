@@ -2242,6 +2242,24 @@ public readonly partial record struct PreciseNumber
 			return Zero;
 		}
 
+		// A dividend with a smaller magnitude than the divisor leaves itself as the remainder,
+		// so no exponent alignment is needed.
+		if (Compare(left.Abs(), right.Abs()) < 0)
+		{
+			return left;
+		}
+
+		if (left.Exponent > right.Exponent)
+		{
+			// Scale the dividend with modular exponentiation so that a large exponent gap never
+			// materializes a power of ten.
+			int gap = checked(left.Exponent - right.Exponent);
+			BigInteger modulus = BigInteger.Abs(right.Significand);
+			BigInteger scaled = left.Significand % modulus * BigInteger.ModPow(10, gap, modulus) % modulus;
+
+			return new PreciseNumber(right.Exponent, scaled);
+		}
+
 		(BigInteger commonLeft, BigInteger commonRight, int commonExponent) = CommonizeSignificands(left, right);
 
 		return new PreciseNumber(commonExponent, BigInteger.Remainder(commonLeft, commonRight));
