@@ -1,7 +1,6 @@
-## v2.6.13 (patch)
+## v2.6.14 (patch)
 
-Changes since v2.6.12:
+Changes since v2.6.13:
 
-- Return the other operand when adding or subtracting zero [patch] (Claude)
-- Accept white space after "(" when a currency symbol comes before it [patch] (Claude)
+- fix: avoid exponent alignment in Mod when it is not needed (Bilal Tariq)
 
