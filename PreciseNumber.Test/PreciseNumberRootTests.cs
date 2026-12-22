@@ -260,13 +260,49 @@ public class PreciseNumberRootTests
 	[TestMethod]
 	public void TestHypotNeedsNoScalingToAvoidOverflow()
 	{
-		// The magnitudes that make a double implementation overflow while squaring. There is no
-		// exponent range to fall out of here, so the answer is the one the algebra gives.
+		// The magnitudes that make a double implementation overflow while squaring. They are far
+		// inside an int exponent, so the answer is the one the algebra gives.
 		PreciseNumber large = PreciseNumber.Hypot(Parse("3E400"), Parse("4E400"));
 		PreciseNumber small = PreciseNumber.Hypot(Parse("3E-400"), Parse("4E-400"));
 
 		Assert.AreEqual(Parse("5E400"), large, "Hypot overflowed at 1e400");
 		Assert.AreEqual(Parse("5E-400"), small, "Hypot underflowed at 1e-400");
+	}
+
+	[TestMethod]
+	public void TestHypotScalesExponentsBeyondWhatSquaringCanHold()
+	{
+		// Squaring doubles the exponent, and the exponent is an int, so these sides overflowed while
+		// their hypotenuse is representable.
+		Assert.AreEqual(Parse("5E1500000000"), PreciseNumber.Hypot(Parse("3E1500000000"), Parse("4E1500000000")), "Hypot overflowed at 1e1500000000");
+		Assert.AreEqual(Parse("5E-1500000000"), PreciseNumber.Hypot(Parse("3E-1500000000"), Parse("4E-1500000000")), "Hypot overflowed at 1e-1500000000");
+		Assert.AreEqual(Parse("5E1500000000"), PreciseNumber.Hypot(Parse("-4E1500000000"), Parse("3E1500000000")), "Hypot does not ignore the signs at 1e1500000000");
+	}
+
+	[TestMethod]
+	public void TestHypotOfANegligibleSideIsTheLargerSide()
+	{
+		System.Diagnostics.Stopwatch stopwatch = System.Diagnostics.Stopwatch.StartNew();
+		PreciseNumber result = PreciseNumber.Hypot(Parse("1E100000"), PreciseNumber.One);
+		stopwatch.Stop();
+
+		Assert.AreEqual(Parse("1E100000"), result, "Hypot(1e100000, 1) is not 1e100000");
+		Assert.IsLessThan(200L, stopwatch.ElapsedMilliseconds, $"Hypot(1e100000, 1) took {stopwatch.ElapsedMilliseconds} ms");
+		Assert.AreEqual(Parse("-7"), -PreciseNumber.Hypot(PreciseNumber.Zero, Parse("-7")), "Hypot(0, -7) is not 7");
+	}
+
+	[TestMethod]
+	public void TestHypotNearTheNegligibleThresholdMatchesTheUnscaledSum()
+	{
+		// Just inside the gap where the smaller side still matters, the scaled computation has to
+		// agree with the plain square root of the exact sum of squares.
+		foreach (string small in new[] { "1E-20", "1E-26", "1E-27", "3E-30", "9.99E-26" })
+		{
+			PreciseNumber x = Parse("1.2345");
+			PreciseNumber y = Parse(small);
+			PreciseNumber expected = PreciseNumber.Sqrt((x * x) + (y * y), 50);
+			Assert.AreEqual(expected, PreciseNumber.Hypot(x, y, 50), $"Hypot(1.2345, {small}) differs from the square root of the sum of squares");
+		}
 	}
 
 	[TestMethod]
