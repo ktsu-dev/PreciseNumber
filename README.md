@@ -340,7 +340,7 @@ number.ToString("G4", CultureInfo.InvariantCulture); // "123.5"
 
 ```  
 
-`G` (or empty) and `R` write the exact value. `F`, `N`, `E` and `G` take an optional precision, and `N` uses the culture's group separator and negative pattern. Custom format strings such as `0.00` throw a `FormatException` that names the supported formats.  
+`G` (or empty) and `R` write the exact value. `F`, `N`, `E` and `G` take an optional precision, and `N` uses the culture's group separator and negative pattern. `G` with a precision switches to scientific notation as `decimal` does, when the exponent is at least the precision or below -4, so `12345` at `G2` is `1.2E+04`. Custom format strings such as `0.00` throw a `FormatException` that names the supported formats.  
 
 ## Comparison with Built-in Types  
 
