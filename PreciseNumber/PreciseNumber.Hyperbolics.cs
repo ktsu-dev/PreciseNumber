@@ -255,6 +255,13 @@ public readonly partial record struct PreciseNumber
 
 		int working = significantDigits + ExponentialGuardDigits;
 		PreciseNumber magnitude = Abs(x);
+
+		if (IsBeyondSquareDominance(magnitude, working))
+		{
+			PreciseNumber asymptote = Log(Multiply(Two, magnitude), significantDigits);
+			return x.Significand.Sign > 0 ? asymptote : -asymptote;
+		}
+
 		PreciseNumber square = Multiply(magnitude, magnitude);
 		PreciseNumber root = Sqrt(AddToPrecision(One, square, working), working);
 		PreciseNumber excess = Divide(square, AddToPrecision(One, root, working), working);
@@ -320,6 +327,12 @@ public readonly partial record struct PreciseNumber
 		}
 
 		int working = significantDigits + ExponentialGuardDigits;
+
+		if (IsBeyondSquareDominance(x, working))
+		{
+			return Log(Multiply(Two, x), significantDigits);
+		}
+
 		PreciseNumber below = SubtractToPrecision(x, One, working);
 		PreciseNumber root = Sqrt(Multiply(below, AddToPrecision(x, One, working)), working);
 		return LogP1(Add(below, root), significantDigits);
@@ -429,6 +442,23 @@ public readonly partial record struct PreciseNumber
 		throw new ArithmeticException(
 			$"The hyperbolic sine series did not converge to {workingDigits.ToString(InvariantCulture)} significant digits.");
 	}
+
+	/// <summary>
+	/// Reports whether <c>x²</c> dwarfs one at the precision being carried, so that
+	/// <c>asinh x</c> and <c>acosh x</c> are <c>ln 2x</c> to within <c>1/(4x²)</c>.
+	/// </summary>
+	/// <param name="magnitude">The magnitude of the argument.</param>
+	/// <param name="workingDigits">The significant digits being carried.</param>
+	/// <returns><see langword="true"/> when <c>ln 2x</c> is the answer to every digit being carried.</returns>
+	/// <remarks>
+	/// Past <c>10^(w/2 + 1)</c> that term is below <c>10^-(w + 2)</c>, and the logarithm it would be
+	/// added to is greater than one, so it is beneath every working digit. Taking the logarithm
+	/// directly is not only cheaper: squaring doubles the decimal exponent, which overflows an
+	/// <see cref="int"/> once the argument's exponent passes about <c>2^30</c> (#186), while
+	/// <see cref="Log(PreciseNumber, int)"/> carries the magnitude in the exponent.
+	/// </remarks>
+	private static bool IsBeyondSquareDominance(PreciseNumber magnitude, int workingDigits) =>
+		magnitude > new PreciseNumber((workingDigits / 2) + 1, BigInteger.One);
 
 	/// <summary>
 	/// Reports whether a hyperbolic tangent has saturated at the requested precision.

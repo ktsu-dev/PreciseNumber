@@ -90,6 +90,39 @@ public class PreciseNumberLargeArgumentTests
 	}
 
 	[TestMethod]
+	public void TestAsinhAndAcoshOfAnArgumentWhoseSquareOverflowsTheExponent()
+	{
+		// Squaring 1e1073741824 asks for exponent 2^31, which overflowed (#186). The results are
+		// ln 2 + 1073741824 ln 10 and ln 6 + 1500000000 ln 10, worked independently.
+		PreciseNumber nearLimit = Parse("1E1073741824");
+		PreciseNumber pastLimit = Parse("3E1500000000");
+
+		Assert.AreEqual(Parse("2472381918"), PreciseNumber.Asinh(nearLimit, 10), "Asinh(1e1073741824, 10)");
+		Assert.AreEqual(Parse("-2472381918"), PreciseNumber.Asinh(-nearLimit, 10), "Asinh(-1e1073741824, 10)");
+		Assert.AreEqual(Parse("3453877641"), PreciseNumber.Asinh(pastLimit, 10), "Asinh(3e1500000000, 10)");
+		Assert.AreEqual(Parse("-3453877641"), PreciseNumber.Asinh(-pastLimit, 10), "Asinh(-3e1500000000, 10)");
+		Assert.AreEqual(Parse("3453877641"), PreciseNumber.Acosh(pastLimit, 10), "Acosh(3e1500000000, 10)");
+		Assert.AreEqual(Parse("2472381918.3597834145"), PreciseNumber.Asinh(nearLimit, 20), "Asinh(1e1073741824, 20)");
+		Assert.AreEqual(Parse("3453877641.2828279953"), PreciseNumber.Acosh(pastLimit, 20), "Acosh(3e1500000000, 20)");
+
+		// At default precision the answer is ln(2x), which Log already reached.
+		Assert.AreEqual(PreciseNumber.Log(Parse("2E1073741824")), PreciseNumber.Asinh(nearLimit), "Asinh(1e1073741824)");
+		Assert.AreEqual(-PreciseNumber.Log(Parse("6E1500000000")), PreciseNumber.Asinh(-pastLimit), "Asinh(-3e1500000000)");
+		Assert.AreEqual(PreciseNumber.Log(Parse("6E1500000000")), PreciseNumber.Acosh(pastLimit), "Acosh(3e1500000000)");
+	}
+
+	[TestMethod]
+	public void TestAsinhAndAcoshAgreeEitherSideOfTheLogarithmShortcut()
+	{
+		// At 50 digits the shortcut starts at 1e31: 1e25 and 3e30 take the root, 1e35 takes ln(2x).
+		Assert.AreEqual(Parse("58.257774505411087409867018488567281758103037350080"), PreciseNumber.Asinh(Parse("1E25"), 50), "Asinh(1e25)");
+		Assert.AreEqual(Parse("70.869312259049425521352220998911628500756035351046"), PreciseNumber.Asinh(Parse("3E30"), 50), "Asinh(3e30)");
+		Assert.AreEqual(Parse("81.283625435351544250046933035410923834114052236367"), PreciseNumber.Asinh(Parse("1E35"), 50), "Asinh(1e35)");
+		Assert.AreEqual(Parse("70.869312259049425521352220998911628500756035351046"), PreciseNumber.Acosh(Parse("3E30"), 50), "Acosh(3e30)");
+		Assert.AreEqual(Parse("81.283625435351544250046933035410923834114052236367"), PreciseNumber.Acosh(Parse("1E35"), 50), "Acosh(1e35)");
+	}
+
+	[TestMethod]
 	public void TestBoundedSumsKeepTheDigitsTheExactSumsGave()
 	{
 		Assert.AreEqual(Parse("-0.99999999999999999999999999999999999999999996279924"), PreciseNumber.ExpM1(Parse("-100"), 50), "ExpM1(-100) changed");
