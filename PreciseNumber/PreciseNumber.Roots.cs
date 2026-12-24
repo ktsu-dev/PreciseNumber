@@ -188,11 +188,13 @@ public readonly partial record struct PreciseNumber
 	/// <param name="x">The length of one side.</param>
 	/// <param name="y">The length of the other side.</param>
 	/// <returns>The square root of <c>x² + y²</c>.</returns>
+	/// <exception cref="OverflowException">Thrown when the result needs an exponent outside the range of an <see cref="int"/>.</exception>
 	/// <remarks>
-	/// Computed directly, without the scaling a <see cref="double"/> implementation needs. That
-	/// scaling exists to keep <c>x²</c> inside a fixed exponent range, and a
-	/// <see cref="PreciseNumber"/> has no such range: squaring and adding are both exact, so the
-	/// value handed to the square root is the exact sum whatever the magnitudes involved.
+	/// Squaring and adding are exact, but squaring doubles the exponent, and the exponent is an
+	/// <see cref="int"/>. Both sides are therefore scaled by the larger side's exponent before they
+	/// are squared, and the root is scaled back afterwards, which moves only the exponent and keeps
+	/// an exact result exact. A side too small to change any digit of the result is not squared at
+	/// all, so a gap of a hundred thousand orders of magnitude costs nothing.
 	/// </remarks>
 	public static PreciseNumber Hypot(PreciseNumber x, PreciseNumber y) =>
 		Hypot(x, y, Math.Max(DefaultRootPrecision(x), DefaultRootPrecision(y)));
@@ -209,8 +211,40 @@ public readonly partial record struct PreciseNumber
 	/// </param>
 	/// <returns>The square root of <c>x² + y²</c>.</returns>
 	/// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="significantDigits"/> is less than one.</exception>
-	public static PreciseNumber Hypot(PreciseNumber x, PreciseNumber y, int significantDigits) =>
-		Sqrt(Add(Multiply(x, x), Multiply(y, y)), significantDigits);
+	/// <exception cref="OverflowException">Thrown when the result needs an exponent outside the range of an <see cref="int"/>.</exception>
+	public static PreciseNumber Hypot(PreciseNumber x, PreciseNumber y, int significantDigits)
+	{
+		if (significantDigits < 1)
+		{
+			throw new ArgumentOutOfRangeException(nameof(significantDigits), significantDigits, "At least one significant digit is required.");
+		}
+
+		PreciseNumber larger = Abs(MaxMagnitude(x, y));
+		PreciseNumber smaller = Abs(MinMagnitude(x, y));
+		if (smaller.Significand.IsZero)
+		{
+			return larger;
+		}
+
+		// hypot = larger · sqrt(1 + r²) with r below 10^-(gap - 1), so the smaller side moves the
+		// result by less than 10^-(2·(gap - 1)) relative to it. Once that is below every digit the
+		// larger side carries and every digit asked for, with a digit to spare either side of the
+		// rounding decision, the result is the larger side rounded.
+		long largerTop = (long)larger.Exponent + larger.SignificantDigits;
+		long smallerTop = (long)smaller.Exponent + smaller.SignificantDigits;
+		long gap = largerTop - smallerTop;
+		if (2 * (gap - 1) > (long)Math.Max(larger.SignificantDigits, significantDigits) + RootGuardDigits)
+		{
+			return larger.ReduceSignificance(significantDigits);
+		}
+
+		// Scale both sides so the larger has an exponent of zero. The smaller one's exponent stays
+		// within the gap and its own digits of zero, so the squares cannot overflow.
+		PreciseNumber scaledLarger = new(0, larger.Significand);
+		PreciseNumber scaledSmaller = new(checked((int)((long)smaller.Exponent - larger.Exponent)), smaller.Significand);
+		PreciseNumber root = Sqrt(Add(Multiply(scaledLarger, scaledLarger), Multiply(scaledSmaller, scaledSmaller)), significantDigits);
+		return ShiftExponent(root, larger.Exponent);
+	}
 
 	/// <summary>
 	/// Gets the significant digits a root produces when the caller does not choose.
