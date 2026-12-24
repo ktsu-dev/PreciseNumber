@@ -5,6 +5,7 @@ namespace ktsu.PreciseNumber;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 /// <summary>
 /// Provides extension methods for converting numbers to <see cref="PreciseNumber"/>.
@@ -19,7 +20,15 @@ public static class PreciseNumberExtensions
 		Unsupported,
 		PreciseNumber,
 		Integer,
+
+		/// <summary>A BCL floating point type, whose <c>"R"</c> text is known to round-trip.</summary>
 		FloatingPoint,
+
+		/// <summary>
+		/// Another <see cref="IFloatingPoint{TSelf}"/>. It is asked to convert itself first, and only sent through
+		/// its <c>"R"</c> text when it can't, because nothing says that text parses back.
+		/// </summary>
+		CustomFloatingPoint,
 	}
 
 	/// <summary>
@@ -45,15 +54,22 @@ public static class PreciseNumberExtensions
 			return NumberKind.PreciseNumber;
 		}
 
-		Type[] interfaces = type.GetInterfaces();
+		if (type == typeof(double) || type == typeof(float) || type == typeof(Half)
+			|| type == typeof(decimal) || type == typeof(NFloat))
+		{
+			return NumberKind.FloatingPoint;
+		}
 
-		if (Array.Exists(interfaces, i => i.Name.StartsWith("IBinaryInteger", StringComparison.Ordinal)))
+		// Match the interfaces themselves, not their names: IFloatingPointConstants<T> and
+		// IFloatingPointIeee754<T> both start with "IFloatingPoint", and a type can implement the first
+		// without being IFloatingPoint<T>, which CreateFromFloatingPoint needs.
+		if (PreciseNumber.DoesImplementGenericInterface(type, typeof(IBinaryInteger<>)))
 		{
 			return NumberKind.Integer;
 		}
 
-		return Array.Exists(interfaces, i => i.Name.StartsWith("IFloatingPoint", StringComparison.Ordinal))
-			? NumberKind.FloatingPoint
+		return PreciseNumber.DoesImplementGenericInterface(type, typeof(IFloatingPoint<>))
+			? NumberKind.CustomFloatingPoint
 			: NumberKind.Unsupported;
 	}
 
@@ -114,6 +130,14 @@ public static class PreciseNumberExtensions
 
 			case NumberKind.FloatingPoint:
 				preciseNumber = PreciseNumber.CreateFromFloatingPoint(input);
+				return true;
+
+			case NumberKind.CustomFloatingPoint:
+				if (!TryCreateThroughGenericMath(input, out preciseNumber))
+				{
+					preciseNumber = PreciseNumber.CreateFromFloatingPoint(input);
+				}
+
 				return true;
 
 			default:

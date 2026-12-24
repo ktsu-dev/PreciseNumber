@@ -467,4 +467,39 @@ public class PreciseNumberConversionTests
 		Assert.ThrowsExactly<NotSupportedException>(() => p.CompareTo(stuck));
 		Assert.ThrowsExactly<NotSupportedException>(() => p.Clamp(stuck, stuck));
 	}
+
+	[TestMethod]
+	public void TestToPreciseNumberAsksATypeWithOnlyFloatingPointConstantsToConvertItself()
+	{
+		// IFloatingPointConstants<T> is not IFloatingPoint<T>, so the value can't be sent through "R" text,
+		// which for this type is a fraction that doesn't parse back (#208).
+		AssertConvertsLikeCreateChecked(new ConstantsOnlyRationalNumber(0.5m, CanConvert: true), new ConstantsOnlyRationalNumber(2m, CanConvert: true));
+	}
+
+	[TestMethod]
+	public void TestToPreciseNumberAsksACustomFloatingPointTypeToConvertItself()
+	{
+		// A custom IFloatingPoint<T> converts itself before its "R" text is tried, as CreateChecked does (#208).
+		AssertConvertsLikeCreateChecked(new FloatingPointRationalNumber(0.5m, CanConvert: true), new FloatingPointRationalNumber(2m, CanConvert: true));
+	}
+
+	[TestMethod]
+	public void TestToPreciseNumberRejectsATypeWithOnlyFloatingPointConstantsThatCannotConvert()
+	{
+		ConstantsOnlyRationalNumber stuck = new(0.5m, CanConvert: false);
+
+		Assert.ThrowsExactly<NotSupportedException>(() => stuck.ToPreciseNumber());
+		Assert.ThrowsExactly<NotSupportedException>(() => P("0.5").CompareTo(stuck));
+	}
+
+	private static void AssertConvertsLikeCreateChecked<T>(T half, T two)
+		where T : INumber<T>
+	{
+		Assert.AreEqual(P("0.5"), Checked<PreciseNumber, T>(half));
+		Assert.AreEqual(P("0.5"), half.ToPreciseNumber());
+		Assert.AreEqual(0, P("0.5").CompareTo(half));
+		Assert.AreEqual(1, PreciseNumber.One.CompareTo(half));
+		Assert.AreEqual(P("0.5"), P("0.25").Clamp(half, two));
+		Assert.AreEqual(P("2"), P("3").Clamp(half, two));
+	}
 }
