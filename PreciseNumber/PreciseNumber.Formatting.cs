@@ -35,6 +35,18 @@ public readonly partial record struct PreciseNumber
 	private const int MinScientificExponentDigits = 3;
 
 	/// <summary>
+	/// The fewest digits <c>G</c><i>n</i> writes for the exponent when it switches to scientific
+	/// notation, matching the runtime's own types (<c>1.2E+04</c>).
+	/// </summary>
+	private const int MinGeneralExponentDigits = 2;
+
+	/// <summary>
+	/// The smallest scientific exponent <c>G</c><i>n</i> still writes in fixed point, matching the
+	/// runtime's own types: <c>0.0001</c> stays fixed and <c>0.00001</c> becomes <c>1E-05</c>.
+	/// </summary>
+	private const int MinGeneralFixedPointExponent = -4;
+
+	/// <summary>
 	/// Returns whether a format string asks for the general, shortest exact rendering that
 	/// <see cref="TryFormat"/> writes directly: empty, <c>G</c>, <c>G0</c> or <c>R</c>.
 	/// </summary>
@@ -67,7 +79,7 @@ public readonly partial record struct PreciseNumber
 			'F' => FormatFixedPoint(precision ?? numberFormat.NumberDecimalDigits, numberFormat, grouped: false),
 			'N' => FormatFixedPoint(precision ?? numberFormat.NumberDecimalDigits, numberFormat, grouped: true),
 			'E' => FormatScientific(precision ?? DefaultScientificPrecision, specifier, numberFormat),
-			_ => FormatGeneralWithPrecision(precision ?? 0, numberFormat),
+			_ => FormatGeneralWithPrecision(precision ?? 0, specifier, numberFormat),
 		};
 	}
 
@@ -321,15 +333,48 @@ public readonly partial record struct PreciseNumber
 
 	/// <summary>
 	/// Renders the <c>G</c> format with a precision: reduced to that many significant digits, then
-	/// written like the plain general format.
+	/// written in scientific notation when its exponent is at least the precision or below -4, as
+	/// <see cref="decimal"/> and <see cref="double"/> do, and like the plain general format otherwise.
 	/// </summary>
 	/// <param name="precision">The number of significant digits, where zero keeps them all.</param>
+	/// <param name="specifier">The specifier as written, whose case the exponent marker follows.</param>
 	/// <param name="numberFormat">The culture's number formatting information.</param>
 	/// <returns>The rendered text.</returns>
-	private string FormatGeneralWithPrecision(int precision, NumberFormatInfo numberFormat)
+	/// <remarks>
+	/// Switching to scientific notation is what keeps the text as short as the precision asks for:
+	/// written in fixed point, <c>1e2000000000</c> at <c>G5</c> would expand two billion digits.
+	/// </remarks>
+	private string FormatGeneralWithPrecision(int precision, char specifier, NumberFormatInfo numberFormat)
 	{
 		PreciseNumber reduced = precision > 0 ? ReduceSignificance(precision) : this;
-		return ToString(reduced, null, numberFormat);
+		if (precision == 0 || reduced.Significand.IsZero)
+		{
+			return ToString(reduced, null, numberFormat);
+		}
+
+		long exponent = (long)reduced.Exponent + reduced.SignificantDigits - 1;
+		if (exponent < precision && exponent >= MinGeneralFixedPointExponent)
+		{
+			return ToString(reduced, null, numberFormat);
+		}
+
+		string digits = BigInteger.Abs(reduced.Significand).ToString(InvariantCulture).TrimEnd('0');
+		StringBuilder builder = new(digits.Length + 24);
+		if (reduced.Significand.Sign < 0)
+		{
+			_ = builder.Append(numberFormat.NegativeSign);
+		}
+
+		_ = builder.Append(digits[0]);
+		if (digits.Length > 1)
+		{
+			_ = builder.Append(numberFormat.NumberDecimalSeparator).Append(digits, 1, digits.Length - 1);
+		}
+
+		_ = builder.Append(char.IsLower(specifier) ? 'e' : 'E')
+			.Append(exponent < 0 ? numberFormat.NegativeSign : numberFormat.PositiveSign)
+			.Append(long.Abs(exponent).ToString(InvariantCulture).PadLeft(MinGeneralExponentDigits, '0'));
+		return builder.ToString();
 	}
 
 	/// <summary>

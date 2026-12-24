@@ -1792,6 +1792,49 @@ public class PreciseNumberTests
 	}
 
 	[TestMethod]
+	[DataRow("12345", "G2", "1.2E+04")]
+	[DataRow("12345", "g2", "1.2e+04")]
+	[DataRow("123456789", "g5", "1.2346e+08")]
+	[DataRow("-12345", "G2", "-1.2E+04")]
+	[DataRow("99999", "G4", "1E+05")]
+	[DataRow("12000", "G2", "1.2E+04")]
+	[DataRow("1200", "G4", "1200")]
+	[DataRow("12345", "G5", "12345")]
+	[DataRow("123456", "G5", "1.2346E+05")]
+	[DataRow("0.0001234", "G3", "0.000123")]
+	[DataRow("0.00001234", "G3", "1.23E-05")]
+	[DataRow("1e-30", "G3", "1E-30")]
+	[DataRow("1.5e-1000000", "G3", "1.5E-1000000")]
+	[DataRow("1e2000000000", "G5", "1E+2000000000")]
+	[DataRow("0", "G3", "0")]
+	public void TestGeneralFormatWithPrecisionSwitchesToScientificLikeDecimal(string value, string format, string expected)
+	{
+		PreciseNumber number = PreciseNumber.Parse(value, CultureInfo.InvariantCulture);
+		Assert.AreEqual(expected, number.ToString(format, CultureInfo.InvariantCulture));
+	}
+
+	[TestMethod]
+	[DataRow("12345", "G2")]
+	[DataRow("123456789", "g5")]
+	[DataRow("-0.00001234", "G3")]
+	[DataRow("0.0001234", "G3")]
+	[DataRow("1234.5678", "G5")]
+	[DataRow("1e-30", "G3")]
+	public void TestGeneralFormatWithPrecisionMatchesDouble(string value, string format)
+	{
+		PreciseNumber number = PreciseNumber.Parse(value, CultureInfo.InvariantCulture);
+		string expected = double.Parse(value, CultureInfo.InvariantCulture).ToString(format, CultureInfo.InvariantCulture);
+		Assert.AreEqual(expected, number.ToString(format, CultureInfo.InvariantCulture));
+	}
+
+	[TestMethod]
+	public void TestInterpolatedGeneralFormatWithHugeExponentStaysShort()
+	{
+		PreciseNumber number = PreciseNumber.Parse("1e2000000000", CultureInfo.InvariantCulture);
+		Assert.AreEqual("x = 1E+2000000000", string.Create(CultureInfo.InvariantCulture, $"x = {number:G3}"));
+	}
+
+	[TestMethod]
 	public void TestInterpolatedFixedPointFormat()
 	{
 		PreciseNumber number = PreciseNumber.Parse("3.14159", CultureInfo.InvariantCulture);
