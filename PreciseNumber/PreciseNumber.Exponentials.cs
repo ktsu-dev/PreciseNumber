@@ -62,6 +62,18 @@ public readonly partial record struct PreciseNumber
 	/// </remarks>
 	private const int ExponentialArgumentDigitLimit = 20;
 
+	/// <summary>
+	/// Integer digits allowed in an integer argument of <c>Exp2</c> for it to be computed exactly by
+	/// repeated squaring before it is rounded.
+	/// </summary>
+	/// <remarks>
+	/// An exact <c>2^x</c> carries about <c>0.3·|x|</c> significant digits, and <c>0.7·|x|</c> for a
+	/// negative <c>x</c>, whatever precision was asked for. Below ten thousand that is a few thousand
+	/// digits and costs less than the series; above it the cost grows without bound, and past
+	/// <see cref="int.MaxValue"/> squaring cannot run at all.
+	/// </remarks>
+	private const int ExactExp2IntegerDigits = 4;
+
 	/// <summary>The message carried by the exception thrown for the logarithm of a non-positive value.</summary>
 	private const string NonPositiveLogarithmMessage = "A logarithm is only defined for a positive value.";
 
@@ -557,8 +569,11 @@ public readonly partial record struct PreciseNumber
 	/// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="significantDigits"/> is less than one.</exception>
 	/// <exception cref="OverflowException">Thrown when the result needs an exponent outside the range of an <see cref="int"/>.</exception>
 	/// <remarks>
-	/// An integer power of two is produced by repeated squaring, which is exact. Anything else goes
-	/// through <c>exp(x · ln 2)</c>.
+	/// An integer power below <see cref="ExactExp2IntegerDigits"/> digits is produced by repeated
+	/// squaring, which is exact, and then rounded to <paramref name="significantDigits"/>, so a power
+	/// of two that fits in them comes back exact. Anything else goes through <c>exp(x · ln 2)</c>,
+	/// whose cost follows the digits asked for rather than the roughly <c>0.3·|x|</c> digits an exact
+	/// power would carry, and which has no <see cref="int"/> limit on <paramref name="x"/>.
 	/// </remarks>
 	public static PreciseNumber Exp2(PreciseNumber x, int significantDigits)
 	{
@@ -569,9 +584,9 @@ public readonly partial record struct PreciseNumber
 			return One;
 		}
 
-		if (IsInteger(x))
+		if (IsInteger(x) && IntegerDigitCount(x) <= ExactExp2IntegerDigits)
 		{
-			return Two.Pow(x);
+			return Two.Pow(x).ReduceSignificance(significantDigits);
 		}
 
 		// x scales the absolute error in ln 2, so widen it by the integer digits of x as Exp2M1 does.

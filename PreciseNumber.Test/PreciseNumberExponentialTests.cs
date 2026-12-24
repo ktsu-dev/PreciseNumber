@@ -372,6 +372,36 @@ public class PreciseNumberExponentialTests
 	}
 
 	[TestMethod]
+	public void TestExp2OfALargeIntegerHonoursThePrecision()
+	{
+		// An integer power used to go through exact squaring of an int exponent, so these threw
+		// while their fractional neighbours returned at once.
+		Assert.AreEqual(Parse("4.44E2107209969"), PreciseNumber.Exp2(Parse("7000000000"), 3), "Exp2(7000000000, 3) is wrong");
+		Assert.AreEqual(Parse("1.0378E-1806179974"), PreciseNumber.Exp2(Parse("-6000000000"), 5), "Exp2(-6000000000, 5) is wrong");
+
+		System.Diagnostics.Stopwatch stopwatch = System.Diagnostics.Stopwatch.StartNew();
+		PreciseNumber large = PreciseNumber.Exp2(Parse("5000000"), 10);
+		stopwatch.Stop();
+		Assert.AreEqual(Parse("9.513052773E1505149"), large, "Exp2(5000000, 10) is wrong");
+		Assert.IsLessThan(500L, stopwatch.ElapsedMilliseconds, $"Exp2(5000000, 10) took {stopwatch.ElapsedMilliseconds} ms");
+	}
+
+	[TestMethod]
+	public void TestExp2OfAnIntegerIsTheExactPowerRounded()
+	{
+		Assert.AreEqual(Parse("0.125"), PreciseNumber.Exp2(Parse("-3"), 50), "Exp2(-3) is not exact");
+		Assert.AreEqual(Parse("1267650600228229401496703205376"), PreciseNumber.Exp2(100.ToPreciseNumber(), 50), "Exp2(100) is not exact when it fits");
+		foreach (int n in new[] { 100, 333, 1000, 9999, 10000, 12345, -100, -9999, -10000, -12345 })
+		{
+			foreach (int digits in new[] { 3, 10, 25 })
+			{
+				PreciseNumber expected = 2.ToPreciseNumber().Pow(n.ToPreciseNumber()).ReduceSignificance(digits);
+				Assert.AreEqual(expected, PreciseNumber.Exp2(n.ToPreciseNumber(), digits), $"Exp2({n}, {digits}) is not the exact power rounded");
+			}
+		}
+	}
+
+	[TestMethod]
 	public void TestExp2M1AndExp10M1KeepTheDigitsOfASmallArgument()
 	{
 		// Published values, not the first-order approximations x·ln2 and x·ln10 — those only agree
