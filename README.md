@@ -428,7 +428,8 @@ This representation allows for:
 
 You can control precision using:  
 
-- **Round()**: Rounds to a specific number of decimal places, half away from zero  
+- **Round()**: Rounds half away from zero by default. Pass a `MidpointRounding` mode to choose another convention, e.g. `number.Round(0, MidpointRounding.ToEven)` rounds 2.5 to 2.
+- **Floor()**, **Ceiling()**, **Truncate()**: Round toward negative infinity, positive infinity, or zero. Omit the decimal places for whole numbers or pass a negative count to round left of the units.
 
 - **ReduceSignificance()**: Reduces to a specific number of significant digits, half away from zero  
 
@@ -498,7 +499,7 @@ infinity to give `IFloatingPointIeee754<T>`'s edge cases meaning.
 
 - **Comparison**: `==`, `!=`, `<`, `>`, `<=`, `>=`  
 
-- **Functions**: `Abs()`, `Round()`, `Clamp()`, `Squared()`, `Cubed()`, `Pow()`, `Exp()`  
+- **Functions**: `Abs()`, `Round()`, `Floor()`, `Ceiling()`, `Truncate()`, `Clamp()`, `Squared()`, `Cubed()`, `Pow()`, `Exp()`
 
 - **Roots**: `Sqrt()`, `Cbrt()`, `RootN()`, `Hypot()`, each with an overload taking the significant digits to produce  
 

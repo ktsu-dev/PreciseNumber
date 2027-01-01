@@ -597,8 +597,22 @@ public readonly partial record struct PreciseNumber
 	/// <paramref name="decimalDigits"/> rounds to a place left of the units, so 1234 rounded to -2
 	/// becomes 1200 and 1500 rounded to -3 becomes 2000.
 	/// </remarks>
-	public PreciseNumber Round(int decimalDigits)
+	public PreciseNumber Round(int decimalDigits) => Round(decimalDigits, MidpointRounding.AwayFromZero);
+
+	/// <summary>
+	/// Rounds to a decimal place using the specified rounding convention.
+	/// </summary>
+	/// <param name="decimalDigits">The decimal places to keep. Negative values round left of the units.</param>
+	/// <param name="mode">How to round the discarded digits.</param>
+	/// <returns>The rounded number.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">The rounding mode is not defined.</exception>
+	public PreciseNumber Round(int decimalDigits, MidpointRounding mode)
 	{
+		if (mode is < MidpointRounding.ToEven or > MidpointRounding.ToPositiveInfinity)
+		{
+			throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown rounding mode.");
+		}
+
 		// The requested place, as the exponent of its digit. Anything stored below it is dropped.
 		// Working from this rather than from CountDecimalDigits keeps the arithmetic right whatever
 		// the sign of the stored exponent: a value with trailing zeros, stored with a positive
@@ -606,19 +620,31 @@ public readonly partial record struct PreciseNumber
 		long targetExponent = -(long)decimalDigits;
 		if (Exponent < targetExponent)
 		{
-			// Dropping one digit more than the significand holds always leaves zero, so there is
-			// never a reason to raise ten to a wider power than that, however far below the
-			// requested place the value sits.
+			// One extra digit is enough to put the whole significand below halfway. Directed
+			// rounding can still produce one unit at the requested place, however far away it is.
 			int droppedDigits = (int)long.Min(targetExponent - Exponent, SignificantDigits + 1);
-			BigInteger newSignificand = DropDigitsRoundingHalfAwayFromZero(Significand, droppedDigits);
-			int newExponent = newSignificand.IsZero
-				? 0
-				: checked(Exponent + droppedDigits);
+			BigInteger newSignificand = DropDigits(Significand, droppedDigits, mode);
+			int newExponent = newSignificand.IsZero ? 0 : checked((int)targetExponent);
 			return new PreciseNumber(newExponent, newSignificand);
 		}
 
 		return this;
 	}
+
+	/// <summary>Rounds toward negative infinity.</summary>
+	/// <param name="decimalDigits">The decimal places to keep. Defaults to whole numbers.</param>
+	/// <returns>The greatest multiple of the requested unit no greater than this value.</returns>
+	public PreciseNumber Floor(int decimalDigits = 0) => Round(decimalDigits, MidpointRounding.ToNegativeInfinity);
+
+	/// <summary>Rounds toward positive infinity.</summary>
+	/// <param name="decimalDigits">The decimal places to keep. Defaults to whole numbers.</param>
+	/// <returns>The least multiple of the requested unit no less than this value.</returns>
+	public PreciseNumber Ceiling(int decimalDigits = 0) => Round(decimalDigits, MidpointRounding.ToPositiveInfinity);
+
+	/// <summary>Discards digits toward zero.</summary>
+	/// <param name="decimalDigits">The decimal places to keep. Defaults to whole numbers.</param>
+	/// <returns>The truncated number.</returns>
+	public PreciseNumber Truncate(int decimalDigits = 0) => Round(decimalDigits, MidpointRounding.ToZero);
 
 	/// <summary>
 	/// Clamps the specified value between the minimum and maximum values.
@@ -811,29 +837,32 @@ public readonly partial record struct PreciseNumber
 		return digit * (Pow10(numberOfRepeats) - BigInteger.One) / 9;
 	}
 
+	private static BigInteger DropDigitsRoundingHalfAwayFromZero(BigInteger significand, int droppedDigits) =>
+		DropDigits(significand, droppedDigits, MidpointRounding.AwayFromZero);
+
 	/// <summary>
-	/// Removes the lowest digits of a significand, rounding half away from zero on the exact value of
-	/// the digits removed.
+	/// Removes the lowest digits of a significand and rounds using their exact value.
 	/// </summary>
 	/// <param name="significand">The significand to shorten.</param>
 	/// <param name="droppedDigits">How many of the lowest digits to remove. Must be positive.</param>
-	/// <returns>The rounded significand, with <paramref name="droppedDigits"/> fewer digits.</returns>
-	/// <remarks>
-	/// Adding a run of fives before truncating is only exact when one digit is dropped. With more, the
-	/// fives past the first carry a remainder such as 45 over the halfway mark.
-	/// </remarks>
-	private static BigInteger DropDigitsRoundingHalfAwayFromZero(BigInteger significand, int droppedDigits)
+	/// <param name="mode">How to round the discarded digits.</param>
+	/// <returns>The rounded significand.</returns>
+	private static BigInteger DropDigits(BigInteger significand, int droppedDigits, MidpointRounding mode)
 	{
 		BigInteger divisor = Pow10(droppedDigits);
 
 		// DivRem truncates toward zero and gives the remainder the sign of the significand.
 		BigInteger kept = BigInteger.DivRem(significand, divisor, out BigInteger dropped);
-		if (BigInteger.Abs(dropped) * 2 >= divisor)
+		bool adjust = mode switch
 		{
-			kept += significand.Sign;
-		}
+			MidpointRounding.ToNegativeInfinity => dropped.Sign < 0,
+			MidpointRounding.ToPositiveInfinity => dropped.Sign > 0,
+			MidpointRounding.ToZero => false,
+			MidpointRounding.ToEven when kept.IsEven => BigInteger.Abs(dropped) * 2 > divisor,
+			_ => BigInteger.Abs(dropped) * 2 >= divisor,
+		};
 
-		return kept;
+		return adjust ? kept + significand.Sign : kept;
 	}
 
 	/// <summary>
@@ -2378,6 +2407,14 @@ public readonly partial record struct PreciseNumber
 	/// <returns>The rounded number.</returns>
 	public static PreciseNumber Round(PreciseNumber value, int decimalDigits) =>
 		value.Round(decimalDigits);
+
+	/// <summary>Rounds a number to a decimal place using the specified rounding convention.</summary>
+	/// <param name="value">The number to round.</param>
+	/// <param name="decimalDigits">The decimal places to keep. Negative values round left of the units.</param>
+	/// <param name="mode">How to round the discarded digits.</param>
+	/// <returns>The rounded number.</returns>
+	public static PreciseNumber Round(PreciseNumber value, int decimalDigits, MidpointRounding mode) =>
+		value.Round(decimalDigits, mode);
 
 	/// <summary>
 	/// Returns the square of the current number.
